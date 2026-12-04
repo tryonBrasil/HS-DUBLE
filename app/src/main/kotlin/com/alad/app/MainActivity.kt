@@ -10,15 +10,20 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import com.alad.app.core.service.AudioDubbingForegroundService
 import com.alad.app.data.repository.UserPreferencesRepository
 import com.alad.app.presentation.main.MainScreen
@@ -31,15 +36,16 @@ import com.alad.app.presentation.settings.SettingsViewModelFactory
 class MainActivity : ComponentActivity() {
 
     private lateinit var mainViewModel: MainViewModel
+    private val repository by lazy { UserPreferencesRepository(applicationContext) }
+    private var openSettingsRequest by mutableStateOf(false)
     
     private val screenCaptureLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
             startDubbingService(result.resultCode, result.data!!)
-            mainViewModel.updateStatus("Connected")
         } else {
-            Toast.makeText(this, "Screen capture permission denied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_capture_denied), Toast.LENGTH_SHORT).show()
             mainViewModel.updateStatus("Disconnected")
         }
     }
@@ -51,7 +57,7 @@ class MainActivity : ComponentActivity() {
         if (audioGranted) {
             launchScreenCapture()
         } else {
-            Toast.makeText(this, "Audio permission is required", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_audio_required), Toast.LENGTH_SHORT).show()
             mainViewModel.updateStatus("Disconnected")
         }
     }
@@ -59,15 +65,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        val repository = UserPreferencesRepository(applicationContext)
-        
         setContent {
             com.alad.app.ui.theme.ALADTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    var currentScreen by remember { mutableStateOf("MAIN") }
+                    var currentScreen by rememberSaveable { mutableStateOf("MAIN") }
+
+                    LaunchedEffect(openSettingsRequest) {
+                        if (openSettingsRequest) {
+                            currentScreen = "SETTINGS"
+                            openSettingsRequest = false
+                        }
+                    }
+
+                    BackHandler(enabled = currentScreen == "SETTINGS") {
+                        currentScreen = "MAIN"
+                    }
                     
                     when (currentScreen) {
                         "MAIN" -> {
@@ -97,6 +112,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkPermissionsAndConnect() {
+        lifecycleScope.launch {
+            if (repository.apiKeyFlow.first().isBlank()) {
+                Toast.makeText(this@MainActivity, getString(R.string.toast_api_key_missing), Toast.LENGTH_LONG).show()
+                mainViewModel.updateStatus("Disconnected")
+                openSettingsRequest = true
+                return@launch
+            }
+            requestPermissionsAndLaunch()
+        }
+    }
+
+    private fun requestPermissionsAndLaunch() {
         val permissionsToRequest = mutableListOf(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)

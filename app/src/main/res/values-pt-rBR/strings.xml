@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ALAD</string>
+    <string name="app_name_full">ALAD (Dublagem de Áudio ao Vivo)</string>
+    <string name="system_status">Status do sistema</string>
+    <string name="status_connected">Dublagem ao vivo ativa</string>
+    <string name="status_disconnected">Pronto / Desconectado</string>
+    <string name="target_dubbing_language">Idioma da dublagem</string>
+    <string name="select_language">Selecionar idioma</string>
+    <string name="no_results_found">Nenhum resultado encontrado</string>
+    <string name="floating_widget">Widget flutuante</string>
+    <string name="enable_overlay">Ative a sobreposição para controlar fora do app</string>
+    <string name="grant_permission_widget">Conceda a permissão para usar o widget</string>
+    <string name="btn_stop">Parar dublagem</string>
+    <string name="btn_start">Iniciar dublagem</string>
+    <string name="settings">Configurações</string>
+    <string name="gemini_api_key">Chave de API do Gemini</string>
+    <string name="dubbing_volume">Volume da dublagem (IA): %1$d%%</string>
+    <string name="original_volume">Volume do vídeo original: %1$d%%</string>
+    <string name="volume_description">Ajuste separadamente o volume da voz da IA e da mídia original.</string>
+    <string name="save_settings">Salvar configurações</string>
+    <string name="settings_saved">Configurações salvas</string>
+    <string name="hide">Ocultar</string>
+    <string name="show">Mostrar</string>
+    <string name="get_api_key">Obter chave de API do Gemini</string>
+    <string name="api_key_guide">Para usar o app, você precisa de uma chave de API do Gemini do Google AI Studio.</string>
+    <string name="help_title">Como usar o ALAD</string>
+    <string name="help_content">1. Vá em Configurações e informe sua chave de API do Gemini.\n2. Escolha o idioma e o dialeto de destino.\n3. Ajuste os controles do mixer de áudio para a voz da IA e para a mídia de fundo.\n4. Toque em \'Iniciar dublagem\' para começar a tradução em tempo real.\n5. Em aparelhos Samsung (One UI 6+), desative temporariamente o Bloqueio automático nas configurações de segurança se a instalação for bloqueada.</string>
+    <string name="close">Fechar</string>
+
+    <string name="voice_persona">Voz da IA</string>
+    <string name="voice_persona_desc">Escolha a voz do narrador para a síntese de fala ao vivo</string>
+    <string name="voice_puck">Puck (Enérgica e amigável)</string>
+    <string name="voice_charon">Charon (Grave e ressonante)</string>
+    <string name="voice_aoede">Aoede (Melódica e acolhedora)</string>
+    <string name="voice_fenrir">Fenrir (Nítida e firme)</string>
+    <string name="voice_kore">Kore (Suave e calma)</string>
+
+    <string name="dubbing_mode">Modo de dublagem</string>
+    <string name="mode_hybrid">Voz + legendas</string>
+    <string name="mode_audio_only">Somente áudio</string>
+    <string name="mode_subtitle_only">Somente legendas (silencioso)</string>
+    <string name="live_subtitles">Legendas ao vivo</string>
+    <string name="subtitles_preview">Transcrição da tradução ao vivo</string>
+    <string name="subtitles_waiting">Aguardando fala...</string>
+
+    <string name="audio_mixer">Mixer de áudio duplo</string>
+    <string name="dubbed_voice_volume">Voz dublada (IA)</string>
+    <string name="original_media_volume">Áudio da mídia original</string>
+    <string name="target_dialect">Sotaque / dialeto regional</string>
+    <string name="select_dialect">Selecionar dialeto (opcional)</string>
+    <string name="standard_dialect">Padrão</string>
+    <string name="dual_subtitles">Legendas duplas ao vivo</string>
+    <string name="dual_subtitles_desc">Mostra a fala original acima da legenda traduzida</string>
+    <string name="mute_dubbing">Silenciar voz da IA</string>
+    <string name="mute_original">Silenciar mídia original</string>
+
+    <string name="toast_capture_denied">Permissão de captura de tela negada</string>
+    <string name="toast_audio_required">A permissão de áudio é necessária para a dublagem</string>
+    <string name="toast_api_key_missing">Informe primeiro sua chave de API do Gemini nas Configurações</string>
+    <string name="notif_channel_name">Serviço de dublagem ao vivo</string>
+    <string name="notif_channel_desc">Capturando e enviando áudio para a dublagem</string>
+    <string name="notif_title">Dublagem ao vivo</string>
+    <string name="notif_text">Conectado e dublando...</string>
+    <string name="notif_disconnect">Desconectar</string>
+</resources>

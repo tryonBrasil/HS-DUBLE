@@ -55,4 +55,14 @@
     <string name="dual_subtitles_desc">نمایش متن گفتار اصلی به همراه ترجمه همزمان</string>
     <string name="mute_dubbing">بی‌صدا کردن هوش مصنوعی</string>
     <string name="mute_original">بی‌صدا کردن صدای اصلی</string>
+
+    <!-- Toasts & notification -->
+    <string name="toast_capture_denied">مجوز ضبط صفحه رد شد</string>
+    <string name="toast_audio_required">برای دوبله، مجوز صدا لازم است</string>
+    <string name="toast_api_key_missing">ابتدا کلید API جمینای را در تنظیمات وارد کنید</string>
+    <string name="notif_channel_name">سرویس دوبله زنده</string>
+    <string name="notif_channel_desc">ضبط و ارسال صدا برای دوبله</string>
+    <string name="notif_title">دوبله زنده</string>
+    <string name="notif_text">متصل و در حال دوبله...</string>
+    <string name="notif_disconnect">قطع اتصال</string>
 </resources>

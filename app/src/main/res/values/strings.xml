@@ -55,4 +55,14 @@
     <string name="dual_subtitles_desc">Display original spoken speech above translated subtitles</string>
     <string name="mute_dubbing">Mute AI Voice</string>
     <string name="mute_original">Mute Original Media</string>
+
+    <!-- Toasts & notification -->
+    <string name="toast_capture_denied">Screen capture permission denied</string>
+    <string name="toast_audio_required">Audio permission is required for dubbing</string>
+    <string name="toast_api_key_missing">Add your Gemini API Key in Settings first</string>
+    <string name="notif_channel_name">Live Dubbing Service</string>
+    <string name="notif_channel_desc">Capturing and streaming audio for dubbing</string>
+    <string name="notif_title">Live Dubbing</string>
+    <string name="notif_text">Connected and dubbing...</string>
+    <string name="notif_disconnect">Disconnect</string>
 </resources>

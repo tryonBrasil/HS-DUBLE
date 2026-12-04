@@ -25,7 +25,8 @@ class AudioPlayerManager(private val context: Context) {
     private val audioChannel = Channel<ByteArray>(Channel.UNLIMITED)
     private var playbackJob: Job? = null
 
-    private var initialMusicVolume: Int = -1
+    private var initialMusicVolume: Int = -1   // base usada para a proporção do mixer
+    private var restoreMusicVolume: Int = -1    // volume real do usuário, restaurado ao parar
     private var maxMusicVolume: Int = 15
 
     companion object {
@@ -49,6 +50,7 @@ class AudioPlayerManager(private val context: Context) {
         
         try {
             initialMusicVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: -1
+            restoreMusicVolume = initialMusicVolume
             maxMusicVolume = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15
             if (initialMusicVolume <= 0) {
                 initialMusicVolume = (maxMusicVolume * 0.7f).toInt().coerceAtLeast(1)
@@ -108,7 +110,7 @@ class AudioPlayerManager(private val context: Context) {
                 try {
                     // Direct software PCM scaling with logarithmic curve for 100% audible control on all devices
                     val vol = currentVolume.coerceIn(0f, 1f)
-                    val gain = (vol * vol * 1.35f)
+                    val gain = vol
                     val persona = currentVoicePersona
 
                     val processedChunk = ByteArray(chunk.size)
@@ -118,7 +120,8 @@ class AudioPlayerManager(private val context: Context) {
                         val byteIndex = i * 2
                         val low = chunk[byteIndex].toInt() and 0xFF
                         val high = chunk[byteIndex + 1].toInt()
-                        var sample = ((high shl 8) or low).toShort().toFloat()
+                        val input = ((high shl 8) or low).toShort().toFloat()
+                        var sample = input
 
                         // 1. Voice Persona Character Filtering (DSP timbre shaping)
                         sample = when (persona) {
@@ -147,10 +150,10 @@ class AudioPlayerManager(private val context: Context) {
                             }
                             else -> sample
                         }
-                        prevSample = sample
+                        prevSample = input
 
-                        // 2. Volume Gain Scaling with Soft Limiter
-                        val scaled = (sample * gain).coerceIn(-32767f, 32767f).toInt()
+                        // 2. Volume gain (linear) with hard clamp to 16-bit range
+                        val scaled = (sample * gain).coerceIn(-32768f, 32767f).toInt()
 
                         processedChunk[byteIndex] = (scaled and 0xFF).toByte()
                         processedChunk[byteIndex + 1] = ((scaled shr 8) and 0xFF).toByte()
@@ -168,10 +171,24 @@ class AudioPlayerManager(private val context: Context) {
         audioChannel.trySend(data)
     }
 
+    /** Descarta o áudio pendente (ex.: quando o modelo sinaliza interrupção). */
+    fun flush() {
+        while (audioChannel.tryReceive().isSuccess) { /* drena a fila */ }
+        try {
+            audioTrack?.pause()
+            audioTrack?.flush()
+            audioTrack?.play()
+        } catch (e: Exception) {
+            Log.w(TAG, "Error flushing audioTrack", e)
+        }
+    }
+
     fun setDubbingAudio(volume: Float, isMuted: Boolean) {
         currentVolume = volume.coerceIn(0f, 1f)
         isDubbingMuted = isMuted
-        val targetHardwareVolume = if (isMuted) 0f else volume.coerceIn(0f, 1f)
+        // O ganho já é aplicado por software no PCM; o AudioTrack fica em volume unitário
+        // (senão o volume seria aplicado duas vezes).
+        val targetHardwareVolume = if (isMuted) 0f else 1f
         try {
             audioTrack?.setVolume(targetHardwareVolume)
         } catch (e: Exception) {
@@ -195,9 +212,9 @@ class AudioPlayerManager(private val context: Context) {
 
     fun stop() {
         // Restore original system music volume
-        if (initialMusicVolume >= 0) {
+        if (restoreMusicVolume >= 0) {
             try {
-                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, initialMusicVolume, 0)
+                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, restoreMusicVolume, 0)
             } catch (e: Exception) {
                 Log.w(TAG, "Error restoring STREAM_MUSIC volume", e)
             }

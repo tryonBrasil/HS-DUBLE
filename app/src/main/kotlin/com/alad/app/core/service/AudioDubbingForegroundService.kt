@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -60,6 +61,12 @@ class AudioDubbingForegroundService : Service() {
     private var audioPlayerManager: AudioPlayerManager? = null
     private var webSocketManager: ALADWebSocketManager? = null
     private var settingsObservationJob: Job? = null
+    private var startupJob: Job? = null
+    private var projectionCallback: MediaProjection.Callback? = null
+
+    // Evita que um "parar" durante a inicialização deixe socket/captura órfãos.
+    private val sessionLock = Any()
+    private var sessionToken = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -84,10 +91,19 @@ class AudioDubbingForegroundService : Service() {
                 }
 
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
-                val data = intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+                val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+                }
 
                 if (resultCode != 0 && data != null) {
                     startDubbing(resultCode, data)
+                } else {
+                    // Sem permissão de captura não há o que fazer: não deixa a notificação presa.
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
                 }
             }
             ACTION_STOP -> {
@@ -101,6 +117,9 @@ class AudioDubbingForegroundService : Service() {
     }
 
     private fun startDubbing(resultCode: Int, data: Intent) {
+        // Se já havia sessão, encerra antes de abrir outra.
+        stopDubbing()
+        val token = synchronized(sessionLock) { ++sessionToken }
         DubbingSessionRepository.setDubbingRunning(true)
         DubbingSessionRepository.setConnectionStatus("Initializing...")
         DubbingSessionRepository.clearSubtitle()
@@ -115,11 +134,12 @@ class AudioDubbingForegroundService : Service() {
         }
 
         // CRITICAL FOR ANDROID 14 (API 34): Register MediaProjection.Callback before starting capture
-        val projectionCallback = object : MediaProjection.Callback() {
+        val callback = object : MediaProjection.Callback() {
             override fun onStop() {
                 Log.d(TAG, "MediaProjection stopped by system")
                 serviceScope.launch(Dispatchers.Main) {
                     try {
+                        if (token != sessionToken) return@launch
                         stopDubbing()
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         stopSelf()
@@ -129,10 +149,11 @@ class AudioDubbingForegroundService : Service() {
                 }
             }
         }
-        projection.registerCallback(projectionCallback, Handler(Looper.getMainLooper()))
+        projection.registerCallback(callback, Handler(Looper.getMainLooper()))
+        projectionCallback = callback
         mediaProjection = projection
 
-        serviceScope.launch {
+        startupJob = serviceScope.launch {
             try {
                 val repository = UserPreferencesRepository(applicationContext)
 
@@ -153,6 +174,9 @@ class AudioDubbingForegroundService : Service() {
                 DubbingSessionRepository.setOriginalVolumeRatio(originalVolume)
                 DubbingSessionRepository.setOriginalMuted(isOriginalMuted)
                 DubbingSessionRepository.setShowDualSubtitles(showDualSubtitles)
+
+                synchronized(sessionLock) {
+                if (token != sessionToken || !DubbingSessionRepository.isDubbingRunning.value) return@launch
 
                 val okHttpClient = OkHttpClient.Builder()
                     .pingInterval(15, TimeUnit.SECONDS)
@@ -184,6 +208,10 @@ class AudioDubbingForegroundService : Service() {
 
                 webSocketManager?.onTurnComplete = {
                     DubbingSessionRepository.onTurnComplete()
+                }
+
+                webSocketManager?.onInterrupted = {
+                    audioPlayerManager?.flush()
                 }
 
                 var activeDubbingMode = dubbingMode
@@ -281,6 +309,7 @@ class AudioDubbingForegroundService : Service() {
                         DubbingSessionRepository.setAudioAmplitude(newAmp)
                     }
                 }
+                } // synchronized(sessionLock)
             } catch (e: Exception) {
                 Log.e(TAG, "Error during dubbing session startup", e)
                 DubbingSessionRepository.setConnectionStatus("Error: ${e.message}")
@@ -289,22 +318,33 @@ class AudioDubbingForegroundService : Service() {
     }
 
     private fun stopDubbing() {
-        DubbingSessionRepository.resetSession()
+        synchronized(sessionLock) {
+            sessionToken++ // invalida qualquer inicialização em andamento
+            startupJob?.cancel()
+            startupJob = null
 
-        audioCaptureManager?.stopCapture()
-        audioCaptureManager = null
+            DubbingSessionRepository.resetSession()
 
-        audioPlayerManager?.stop()
-        audioPlayerManager = null
+            audioCaptureManager?.stopCapture()
+            audioCaptureManager = null
 
-        webSocketManager?.disconnect()
-        webSocketManager = null
+            audioPlayerManager?.stop()
+            audioPlayerManager = null
 
-        settingsObservationJob?.cancel()
-        settingsObservationJob = null
+            webSocketManager?.release()
+            webSocketManager = null
 
-        mediaProjection?.stop()
-        mediaProjection = null
+            settingsObservationJob?.cancel()
+            settingsObservationJob = null
+
+            val projection = mediaProjection
+            mediaProjection = null
+            projectionCallback?.let { cb ->
+                try { projection?.unregisterCallback(cb) } catch (_: Exception) {}
+            }
+            projectionCallback = null
+            try { projection?.stop() } catch (_: Exception) {}
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? {
@@ -313,15 +353,14 @@ class AudioDubbingForegroundService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (DubbingSessionRepository.isDubbingRunning.value) {
-            stopDubbing()
-        }
+        stopDubbing()
+        serviceScope.cancel()
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = "Live Dubbing Service"
-            val descriptionText = "Capturing and streaming audio for dubbing"
+            val name = getString(com.alad.app.R.string.notif_channel_name)
+            val descriptionText = getString(com.alad.app.R.string.notif_channel_desc)
             val importance = NotificationManager.IMPORTANCE_LOW
             val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
                 description = descriptionText
@@ -348,12 +387,12 @@ class AudioDubbingForegroundService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("ALAD Live Dubbing")
-            .setContentText("Connected and dubbing...")
+            .setContentTitle(getString(com.alad.app.R.string.notif_title))
+            .setContentText(getString(com.alad.app.R.string.notif_text))
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(pendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disconnect", stopPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(com.alad.app.R.string.notif_disconnect), stopPendingIntent)
             .setOngoing(true)
             .build()
         }

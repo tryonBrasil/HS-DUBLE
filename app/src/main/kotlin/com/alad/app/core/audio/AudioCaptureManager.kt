@@ -10,7 +10,7 @@ import android.util.Log
 
 class AudioCaptureManager {
     private var audioRecord: AudioRecord? = null
-    private var isRecording = false
+    @Volatile private var isRecording = false
 
     companion object {
         private const val TAG = "AudioCaptureManager"
@@ -65,7 +65,8 @@ class AudioCaptureManager {
                 val buffer = ByteArray(CHUNK_SIZE)
                 var chunksRead = 0
                 while (isRecording) {
-                    val read = audioRecord?.read(buffer, 0, buffer.size) ?: 0
+                    val read = audioRecord?.read(buffer, 0, buffer.size) ?: break
+                    if (read < 0) break // erro/AudioRecord liberado
                     if (read > 0) {
                         chunksRead++
                         if (chunksRead % 100 == 0) {
