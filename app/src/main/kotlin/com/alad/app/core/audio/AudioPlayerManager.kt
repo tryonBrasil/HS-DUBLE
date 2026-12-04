@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
@@ -27,9 +28,13 @@ class AudioPlayerManager(private val context: Context) {
     private var focusRequest: AudioFocusRequest? = null
 
     private val playerScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    // Keep translated speech chunks queued through short playback scheduling delays.
+    // Bound buffering to about 2 seconds at 50 ms per capture chunk.
+    // Drop the oldest queued chunk under overload to prevent memory growth and stale, delayed speech.
     // Interruptions and session shutdown explicitly clear/cancel this queue.
-    private val audioChannel = Channel<QueuedAudio>(Channel.UNLIMITED)
+    private val audioChannel = Channel<QueuedAudio>(
+        capacity = 40,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     private var playbackJob: Job? = null
 
     private var initialMusicVolume: Int = -1
