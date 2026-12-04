@@ -119,6 +119,18 @@ class AudioCaptureManager {
                         }
                     } finally {
                         isRecording = false
+                        synchronized(lifecycleLock) {
+                            if (audioRecord === activeRecorder) audioRecord = null
+                            if (captureThread === Thread.currentThread()) captureThread = null
+                        }
+                        // The capture worker owns final release. This avoids releasing AudioRecord
+                        // while a blocking read is still returning on slower devices.
+                        runCatching {
+                            if (activeRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                                activeRecorder.stop()
+                            }
+                        }
+                        runCatching { activeRecorder.release() }
                     }
                 }, "AudioCaptureThread").apply { isDaemon = true }
                 captureThread = captureWorker
@@ -142,8 +154,7 @@ class AudioCaptureManager {
             audioSignalDetected = false
             recorder = audioRecord
             thread = captureThread
-            audioRecord = null
-            captureThread = null
+            // Keep the references until the worker's finally block releases the recorder.
         }
 
         try {
@@ -153,15 +164,16 @@ class AudioCaptureManager {
         }
         if (thread != null && thread !== Thread.currentThread()) {
             try {
-                thread.join(500)
+                thread.join(1000)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
             }
-        }
-        try {
-            recorder?.release()
-        } catch (e: Exception) {
-            Log.w(TAG, "Error releasing AudioRecord", e)
+        } else if (recorder != null) {
+            // Defensive path for a recorder created without a capture worker.
+            synchronized(lifecycleLock) {
+                if (audioRecord === recorder) audioRecord = null
+            }
+            runCatching { recorder.release() }
         }
     }
 }
