@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_SETTINGS = "com.hstech.voicetranslator.OPEN_SETTINGS"
+        const val ACTION_INSTALL_UPDATE = "com.hstech.voicetranslator.INSTALL_UPDATE"
+        const val EXTRA_DOWNLOAD_ID = "com.hstech.voicetranslator.DOWNLOAD_ID"
         @Volatile private var crashHandlerInstalled = false
     }
 
