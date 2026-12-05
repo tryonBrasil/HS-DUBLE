@@ -44,6 +44,9 @@ class SettingsViewModel(private val repository: UserPreferencesRepository) : Vie
     private val _targetLang = MutableStateFlow("pt-BR")
     val targetLang: StateFlow<String> = _targetLang.asStateFlow()
 
+    private val _screenSubtitleMode = MutableStateFlow(false)
+    val screenSubtitleMode: StateFlow<Boolean> = _screenSubtitleMode.asStateFlow()
+
     init {
         viewModelScope.launch(exceptionHandler) {
             try {
@@ -56,6 +59,7 @@ class SettingsViewModel(private val repository: UserPreferencesRepository) : Vie
                 _showDualSubtitles.value = repository.showDualSubtitlesFlow.first()
                 _sourceLang.value = repository.sourceLangFlow.first()
                 _targetLang.value = repository.targetLangFlow.first()
+                _screenSubtitleMode.value = repository.screenSubtitleModeFlow.first()
             } catch (e: Exception) {
                 Log.e("SettingsViewModel", "Failed to load preferences", e)
             }
@@ -108,6 +112,11 @@ class SettingsViewModel(private val repository: UserPreferencesRepository) : Vie
         viewModelScope.launch(exceptionHandler) { repository.updateTargetLang(lang) }
     }
 
+    fun updateScreenSubtitleMode(enabled: Boolean) {
+        _screenSubtitleMode.value = enabled
+        viewModelScope.launch(exceptionHandler) { repository.updateScreenSubtitleMode(enabled) }
+    }
+
     fun updateShowDualSubtitles(show: Boolean) {
         _showDualSubtitles.value = show
         viewModelScope.launch(exceptionHandler) {
@@ -128,6 +137,7 @@ class SettingsViewModel(private val repository: UserPreferencesRepository) : Vie
                 repository.updateShowDualSubtitles(_showDualSubtitles.value)
                 repository.updateSourceLang(_sourceLang.value)
                 repository.updateTargetLang(_targetLang.value)
+                repository.updateScreenSubtitleMode(_screenSubtitleMode.value)
             } catch (e: Exception) {
                 Log.e("SettingsViewModel", "Failed to save preferences", e)
             }

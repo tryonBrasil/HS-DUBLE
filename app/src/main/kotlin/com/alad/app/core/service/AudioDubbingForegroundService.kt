@@ -172,9 +172,8 @@ class AudioDubbingForegroundService : Service() {
                 val voicePersona = repository.voicePersonaFlow.first()
                 val dubbingMode = repository.dubbingModeFlow.first()
                 val showDualSubtitles = repository.showDualSubtitlesFlow.first()
-                // OCR is intentionally paused for this release, including for older saved preferences.
-                repository.updateScreenSubtitleMode(false)
-                val screenSubtitleMode = false
+                // OCR runs as a parallel screen-text pipeline; audio capture and Gemini Live remain active.
+                val screenSubtitleMode = repository.screenSubtitleModeFlow.first()
 
                 // Sync repository values into the active session
                 DubbingSessionRepository.setDubbingVolume(volumeRatio)
@@ -184,10 +183,6 @@ class AudioDubbingForegroundService : Service() {
                 DubbingSessionRepository.setShowDualSubtitles(showDualSubtitles)
 
                 if (screenSubtitleMode) {
-                    DubbingSessionRepository.setDetectedSourceLanguage("")
-                    // OCR mode translates visible game dialogue into Portuguese captions and speech.
-                    // The game audio itself may need to be muted in the game's own settings.
-                    initializeScreenSubtitleTts("pt-BR", shouldSpeak = true)
                     screenSubtitleCaptureManager = ScreenSubtitleCaptureManager(
                         context = applicationContext,
                         projection = projection,
@@ -199,14 +194,14 @@ class AudioDubbingForegroundService : Service() {
                         },
                         onTranslatedText = { text ->
                             DubbingSessionRepository.setScreenTranslatedText(text)
-                            speakScreenSubtitle(text)
                         },
                         onStatus = { status ->
                             DubbingSessionRepository.setConnectionStatus(status)
                             DubbingSessionRepository.setAudioCaptureStatus(status)
                         }
                     ).also { it.start() }
-                } else {
+                }
+
                 val okHttpClient = OkHttpClient.Builder()
                     .pingInterval(15, TimeUnit.SECONDS)
                     .retryOnConnectionFailure(true)
@@ -364,7 +359,6 @@ class AudioDubbingForegroundService : Service() {
                             DubbingSessionRepository.setAudioCaptureStatus(status)
                         }
                     )
-                }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 Log.i(TAG, "Dubbing startup cancelled")
