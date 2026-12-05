@@ -452,7 +452,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}, onNavi
                                 fontSize = 16.sp
                             )
                             Text(
-                                text = "Voz natural escolhida automaticamente pelo Gemini Live Translate. A seleção manual de vozes não é compatível com este modelo.",
+                                text = "Modo automático: o Gemini 4 Live Translate tenta preservar o tom, o ritmo e as características vocais de cada pessoa. Não é uma identificação garantida de gênero; falas sobrepostas ou muito curtas podem variar.",
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )

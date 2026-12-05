@@ -233,7 +233,9 @@ class ALADWebSocketManager(private val client: OkHttpClient) {
     }
 
     private fun sendGeminiSetup(socket: WebSocket, sourceLang: String, targetLang: String) {
-        // The dedicated Live Translate model identifies the spoken source language automatically.
+        // Gemini 4 Live Translate automatically mirrors each speaker's vocal tone, pacing, and pitch
+        // when speechConfig is omitted. Keep it unset: a fixed preset voice would replace
+        // per-speaker voice preservation.
         // Keep the translation target fixed; a generic Portuguese target defaults to Brazilian Portuguese.
         val baseTargetLanguage = targetLang.substringBefore('-')
         val targetLanguageCode = when {
@@ -263,7 +265,7 @@ class ALADWebSocketManager(private val client: OkHttpClient) {
         }
         val setupPayload = JSONObject().apply {
             put("setup", JSONObject().apply {
-                put("model", "models/gemini-3.5-live-translate-preview")
+                put("model", "models/gemini-4-live-translate")
                 // In the raw v1beta WebSocket frame, transcription configs belong
                 // directly under setup (not inside generationConfig). Nesting them in
                 // generationConfig causes error 1007 and prevents all translated audio.
