@@ -45,6 +45,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}, onNavi
     val showDualSubtitles by viewModel.showDualSubtitles.collectAsState()
     val sourceLang by viewModel.sourceLang.collectAsState()
     val targetLang by viewModel.targetLang.collectAsState()
+    val screenSubtitleMode by viewModel.screenSubtitleMode.collectAsState()
     val dubbingVolume by viewModel.volumeRatio.collectAsState()
     val originalVolume by viewModel.originalVolume.collectAsState()
     val isOriginalMuted by viewModel.isOriginalMuted.collectAsState()
@@ -164,6 +165,42 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit = {}, onNavi
                             selectedCode = targetLang,
                             options = supportedLanguages.filterNot { it.first == "pt" } + ("pt-BR" to "🇧🇷 Português (BR)"),
                             onSelected = viewModel::updateTargetLang
+                        )
+                    }
+                }
+
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    backgroundColor = Color(0xFF0B121B),
+                    borderColor = NeonCyan,
+                    borderAlpha = 0.25f
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Reconhecer legendas na tela (OCR)",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Lê e traduz as falas visíveis do jogo em paralelo à dublagem por áudio. Pode aumentar o uso da bateria.",
+                                color = TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Switch(
+                            checked = screenSubtitleMode,
+                            onCheckedChange = viewModel::updateScreenSubtitleMode,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = NeonCyan
+                            )
                         )
                     }
                 }
