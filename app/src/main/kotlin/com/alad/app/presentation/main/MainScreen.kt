@@ -1,6 +1,7 @@
 package com.alad.app.presentation.main
 
 import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
@@ -698,7 +699,7 @@ fun MainScreen(
                                             .setTitle("HS Voice Translator")
                                             .setDescription("Baixando atualização do aplicativo")
                                             .setMimeType("application/vnd.android.package-archive")
-                                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
                                             .setAllowedOverMetered(true)
                                             .setAllowedOverRoaming(false)
                                         request.setDestinationInExternalPublicDir(
@@ -707,10 +708,12 @@ fun MainScreen(
                                         )
                                         val manager = context.getSystemService(DownloadManager::class.java)
                                             ?: throw IllegalStateException("Gerenciador de downloads indisponível.")
-                                        manager.enqueue(request)
+                                        val downloadId = manager.enqueue(request)
+                                        context.getSharedPreferences("hs_update", Context.MODE_PRIVATE)
+                                            .edit().putLong("pending_download_id", downloadId).apply()
                                         Toast.makeText(
                                             context,
-                                            "Download iniciado. Acompanhe as notificações e instale o APK quando terminar.",
+                                            "Download iniciado. Você receberá uma opção para instalar quando terminar.",
                                             Toast.LENGTH_LONG
                                         ).show()
                                     }.onFailure {
