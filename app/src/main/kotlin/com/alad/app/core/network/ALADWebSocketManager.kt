@@ -33,6 +33,8 @@ class ALADWebSocketManager(private val client: OkHttpClient) {
         private const val GEMINI_WS_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
         // 100 ms per chunk: retain up to ~2 seconds while the socket is reconnecting.
         private const val MAX_PENDING_AUDIO_CHUNKS = 20
+        // Do not let OkHttp retain an unbounded backlog of encoded audio frames.
+        private const val MAX_OUTBOUND_QUEUE_BYTES = 256L * 1024L
         private const val MAX_RECONNECT_DELAY_SECONDS = 30L
 
     }
@@ -296,6 +298,12 @@ class ALADWebSocketManager(private val client: OkHttpClient) {
     }
 
     private fun sendAudioNow(socket: WebSocket, pcmData: ByteArray): Boolean {
+        // queueSize() is OkHttp's already-enqueued payload size. When congested, stop
+        // adding JSON/Base64 frames; caller retains only the bounded reconnect buffer.
+        if (socket.queueSize() > MAX_OUTBOUND_QUEUE_BYTES) {
+            Log.w(TAG, "WebSocket outbound queue congested; deferring audio frame")
+            return false
+        }
         val inputPayload = JSONObject().apply {
             put("realtimeInput", JSONObject().apply {
                 put("audio", JSONObject().apply {
