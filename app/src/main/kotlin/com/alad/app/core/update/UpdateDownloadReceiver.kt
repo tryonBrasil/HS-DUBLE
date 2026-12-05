@@ -4,12 +4,15 @@ import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import com.alad.app.MainActivity
 import com.alad.app.R
@@ -29,6 +32,10 @@ class UpdateDownloadReceiver : BroadcastReceiver() {
 
         val prefs = context.getSharedPreferences("hs_update", Context.MODE_PRIVATE)
         if (prefs.getLong("pending_download_id", -1L) != downloadId) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
 
         val channelId = "hs_update_ready"
         val nm = context.getSystemService(NotificationManager::class.java)
