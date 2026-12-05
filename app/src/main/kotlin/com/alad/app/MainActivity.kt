@@ -2,9 +2,11 @@ package com.alad.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
@@ -37,6 +39,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_SETTINGS = "com.hstech.voicetranslator.OPEN_SETTINGS"
+        const val ACTION_INSTALL_UPDATE = "com.hstech.voicetranslator.INSTALL_UPDATE"
+        const val EXTRA_DOWNLOAD_ID = "com.hstech.voicetranslator.DOWNLOAD_ID"
         @Volatile private var crashHandlerInstalled = false
     }
 
@@ -70,6 +74,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashDiagnostics()
+        handleUpdateInstallIntent(intent)
         requestedScreen.value = if (intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true) "SETTINGS" else "MAIN"
 
         val repository = UserPreferencesRepository(applicationContext)
@@ -144,8 +149,30 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleUpdateInstallIntent(intent)
         if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
             requestedScreen.value = "SETTINGS"
+        }
+    }
+
+
+    private fun handleUpdateInstallIntent(source: Intent?) {
+        if (source?.action != ACTION_INSTALL_UPDATE) return
+        val downloadId = source.getLongExtra(EXTRA_DOWNLOAD_ID, -1L)
+        if (downloadId <= 0L) return
+        runCatching {
+            val manager = getSystemService(DownloadManager::class.java)
+                ?: throw IllegalStateException("Gerenciador de downloads indisponível.")
+            val apkUri: Uri = manager.getUriForDownloadedFile(downloadId)
+                ?: throw IllegalStateException("O arquivo baixado não está disponível.")
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+        }.onFailure {
+            Toast.makeText(this, "Não foi possível abrir a instalação. Verifique se o download terminou corretamente.", Toast.LENGTH_LONG).show()
         }
     }
 
