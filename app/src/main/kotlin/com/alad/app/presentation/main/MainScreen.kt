@@ -699,7 +699,7 @@ fun MainScreen(
                                             .setTitle("HS Voice Translator")
                                             .setDescription("Baixando atualização do aplicativo")
                                             .setMimeType("application/vnd.android.package-archive")
-                                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
+                                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                                             .setAllowedOverMetered(true)
                                             .setAllowedOverRoaming(false)
                                         request.setDestinationInExternalPublicDir(
